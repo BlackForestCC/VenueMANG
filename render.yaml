@@ -1,0 +1,41 @@
+# Render Blueprint for the venue management app.
+# The database (data/venueflow.db) and uploads live on the persistent disk at
+# /var/data. Set DATA_DIR only in one place: here.
+services:
+  - type: web
+    name: black-forest-venue
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: DATA_DIR
+        value: /var/data
+      - key: SEED_DEMO
+        value: "0"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BACKUP_KEEP
+        value: "14"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ORG_PHONE
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+    disk:
+      name: venue-data
+      mountPath: /var/data
+      sizeGB: 10

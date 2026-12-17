@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/uploads/
+data/backups/
+shots/
+walkthrough/
+*.log
+.DS_Store
+.env
+.env.local
+next-env.d.ts
+tsconfig.tsbuildinfo
