@@ -167,20 +167,30 @@ ${settings.org_phone}`;
 }
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const SAFE_KINDS = ["insurance", "certificate", "contract", "tax", "other"];
+const SAFE_KINDS = ["insurance", "certificate", "contract", "check", "tax", "other"];
 
 export async function saveDocument(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const customerId = Number(formData.get("customer_id")) || null;
+  let customerId = Number(formData.get("customer_id")) || null;
   const bookingId = Number(formData.get("booking_id")) || null;
-  if (user.role === "viewer") redirect(customerId ? `/customers/${customerId}?error=readonly` : "/customers");
+  if (bookingId) {
+    const booking = get<Booking>("SELECT id, customer_id FROM bookings WHERE id = ?", bookingId);
+    if (booking) customerId = booking.customer_id;
+  }
+  const errorUrl = (code: string) =>
+    bookingId
+      ? `/bookings/${bookingId}?error=${encodeURIComponent(FILE_ERRORS[code] ?? "Upload failed.")}`
+      : customerId
+        ? `/customers/${customerId}?error=${code}`
+        : `/customers?error=${code}`;
+  if (user.role === "viewer") redirect(errorUrl("readonly"));
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    redirect(customerId ? `/customers/${customerId}?error=file` : "/customers?error=file");
+    redirect(errorUrl("file"));
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    redirect(customerId ? `/customers/${customerId}?error=toolarge` : "/customers?error=toolarge");
+    redirect(errorUrl("toolarge"));
   }
 
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -204,22 +214,33 @@ export async function saveDocument(formData: FormData): Promise<void> {
     str(formData, "note"),
     nowISO(),
   );
-  logActivity(user, "upload", "document", customerId ?? "", `${kind} document ${name} uploaded`);
+  if (bookingId) {
+    logActivity(user, "upload", "booking", bookingId, `Document ${name} attached`);
+  } else {
+    logActivity(user, "upload", "document", customerId ?? "", `${kind} document ${name} uploaded`);
+  }
   if (customerId) revalidatePath(`/customers/${customerId}`);
   if (bookingId) revalidatePath(`/bookings/${bookingId}`);
-  redirect(customerId ? `/customers/${customerId}?uploaded=1` : "/customers");
+  redirect(bookingId ? `/bookings/${bookingId}?notice=uploaded` : customerId ? `/customers/${customerId}?uploaded=1` : "/customers");
 }
+
+const FILE_ERRORS: Record<string, string> = {
+  readonly: "Your role cannot change records.",
+  file: "Choose a file before you upload.",
+  toolarge: "The file is larger than 10 MB.",
+};
 
 export async function deleteDocument(formData: FormData): Promise<void> {
   const user = await requireUser();
   const id = Number(formData.get("document_id"));
   const customerId = Number(formData.get("customer_id")) || null;
-  if (user.role === "viewer") redirect(customerId ? `/customers/${customerId}?error=readonly` : "/customers");
-  const doc = get<{ id: number; file_path: string; customer_id: number | null; name: string }>(
+  const bookingId = Number(formData.get("booking_id")) || null;
+  if (user.role === "viewer") redirect(bookingId ? `/bookings/${bookingId}?error=readonly` : customerId ? `/customers/${customerId}?error=readonly` : "/customers");
+  const doc = get<{ id: number; file_path: string; customer_id: number | null; booking_id: number | null; name: string }>(
     "SELECT * FROM documents WHERE id = ?",
     id,
   );
-  if (!doc) redirect(customerId ? `/customers/${customerId}` : "/customers");
+  if (!doc) redirect(bookingId ? `/bookings/${bookingId}` : customerId ? `/customers/${customerId}` : "/customers");
   try {
     fs.unlinkSync(path.join(UPLOAD_DIR, path.basename(doc.file_path)));
   } catch {
@@ -228,6 +249,12 @@ export async function deleteDocument(formData: FormData): Promise<void> {
   run("DELETE FROM documents WHERE id = ?", id);
   logActivity(user, "delete", "document", id, `Document ${doc.name} removed`);
   if (doc.customer_id) revalidatePath(`/customers/${doc.customer_id}`);
+  if (doc.booking_id) revalidatePath(`/bookings/${doc.booking_id}`);
+  if (bookingId) {
+    logActivity(user, "delete", "booking", bookingId, `Document ${doc.name} removed`);
+    revalidatePath(`/bookings/${bookingId}`);
+    redirect(`/bookings/${bookingId}?notice=removed`);
+  }
   redirect(customerId ? `/customers/${customerId}?saved=1` : "/customers");
 }
 

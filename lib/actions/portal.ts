@@ -164,7 +164,11 @@ export async function uploadPortalDocument(formData: FormData): Promise<void> {
     redirect(`/portal/${portalToken}?error=toolarge#documents`);
   }
 
-  const bookingId = Number(formData.get("booking_id")) || null;
+  const requestedBookingId = Number(formData.get("booking_id")) || null;
+  const ownedBooking = requestedBookingId
+    ? get<{ id: number }>("SELECT id FROM bookings WHERE id = ? AND customer_id = ?", requestedBookingId, customer.id)
+    : null;
+  const bookingId = ownedBooking ? ownedBooking.id : null;
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const ext = path.extname(file.name).slice(0, 10).replace(/[^a-zA-Z0-9.]/g, "");
   const stored = `${Date.now()}-${token(10)}${ext}`;
@@ -186,5 +190,6 @@ export async function uploadPortalDocument(formData: FormData): Promise<void> {
 
   revalidatePath(`/portal/${portalToken}`);
   revalidatePath(`/customers/${customer.id}`);
+  if (bookingId) revalidatePath(`/bookings/${bookingId}`);
   redirect(`/portal/${portalToken}?uploaded=1#documents`);
 }

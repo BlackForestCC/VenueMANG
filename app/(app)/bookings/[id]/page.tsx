@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { all, get } from "@/lib/db";
 import { getBooking, listSpaces } from "@/lib/queries";
 import { addBookingNote, resendBookingEmail, setBookingStatus, updateBooking, updateBookingPricing } from "@/lib/actions/bookings";
+import { deleteDocument, saveDocument } from "@/lib/actions/customers";
 import { messagesForBooking } from "@/lib/email";
 import { BookingContractPanel } from "@/components/booking-contract-panel";
 import { BookingPaymentsPanel } from "@/components/booking-payments-panel";
@@ -23,6 +24,17 @@ const NOTICES: Record<string, string> = {
   status: "Booking status updated.",
   confirmed: "Booking confirmed.",
   "confirmed-unsigned": "Booking confirmed, but the rental agreement is not signed yet. Send it to the customer.",
+  uploaded: "Document attached to this rental.",
+  removed: "Document removed.",
+};
+
+const DOC_KINDS: Record<string, string> = {
+  insurance: "Proof of insurance",
+  certificate: "Certificate",
+  contract: "Signed contract",
+  check: "Check image",
+  tax: "Tax form",
+  other: "Other",
 };
 
 function StatusForm({
@@ -534,22 +546,66 @@ export default async function BookingDetailPage({
           <BookingContractPanel bookingId={booking.id} />
 
           <Card>
-            <CardHeader title="Documents" subtitle="Insurance and venue paperwork" />
-            <div className="px-5 py-4">
+            <CardHeader title="Documents" subtitle="Proof of insurance, check images and scanned contracts" />
+            <div className="space-y-3 px-5 py-4">
               {documents.length === 0 ? (
-                <p className="text-xs text-ink-500">No documents on file. The customer can upload insurance from the portal.</p>
+                <p className="text-xs text-ink-500">No documents on file. Upload a PDF or image below. The customer can also upload insurance from the portal.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-ink-100">
                   {documents.map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-2 text-xs">
-                      <a href={`/api/files/${d.id}`} target="_blank" className="truncate text-brand-700 hover:underline">
-                        {d.name}
-                      </a>
-                      <span className="shrink-0 text-[11px] text-ink-400">{fmtDate(d.uploaded_at)}</span>
+                    <li key={d.id} className="flex items-start justify-between gap-2 py-2 text-xs">
+                      <div className="min-w-0">
+                        <a href={`/api/files/${d.id}`} target="_blank" className="block truncate font-medium text-brand-700 hover:underline">
+                          {d.name}
+                        </a>
+                        <p className="text-[11px] text-ink-500">
+                          {DOC_KINDS[d.kind] ?? d.kind} · {(d.size / 1024).toFixed(0)} KB · {fmtDate(d.uploaded_at)}
+                          {" · "}
+                          {d.booking_id === booking.id ? "This rental" : "Customer file"}
+                        </p>
+                        {d.note ? <p className="text-[11px] text-ink-400">{d.note}</p> : null}
+                      </div>
+                      {!readOnly && d.booking_id === booking.id ? (
+                        <form action={deleteDocument}>
+                          <input type="hidden" name="document_id" value={d.id} />
+                          <input type="hidden" name="booking_id" value={booking.id} />
+                          <button type="submit" className="shrink-0 text-[11px] text-rose-600 hover:underline">
+                            Remove
+                          </button>
+                        </form>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               )}
+
+              {!readOnly ? (
+                <form action={saveDocument} className="space-y-2 border-t border-ink-100 pt-3">
+                  <input type="hidden" name="booking_id" value={booking.id} />
+                  <Field label="Attach a file">
+                    <input
+                      type="file"
+                      name="file"
+                      required
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*"
+                      className="block w-full text-xs text-ink-600 file:mr-2 file:rounded-md file:border-0 file:bg-ink-100 file:px-3.5 file:py-2 file:text-xs file:font-medium file:text-ink-700"
+                    />
+                  </Field>
+                  <Field label="Kind">
+                    <Select name="kind" defaultValue="insurance">
+                      <option value="insurance">Proof of insurance</option>
+                      <option value="contract">Signed contract</option>
+                      <option value="check">Check image</option>
+                      <option value="other">Other</option>
+                    </Select>
+                  </Field>
+                  <Field label="Note (optional)">
+                    <Input name="note" placeholder="Check #1042 or policy ends Dec 2027" />
+                  </Field>
+                  <button className={buttonClass("secondary", "sm")}>Attach to rental</button>
+                  <p className="text-[11px] text-ink-400">PDF or image up to 10 MB.</p>
+                </form>
+              ) : null}
             </div>
           </Card>
 

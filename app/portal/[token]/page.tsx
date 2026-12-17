@@ -366,9 +366,22 @@ export default async function PortalPage({
                     type="file"
                     name="file"
                     required
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*"
                     className="block w-full text-xs text-ink-600 file:mr-2 file:rounded-md file:border-0 file:bg-ink-100 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-ink-700"
                   />
                 </Field>
+                {upcoming.length > 0 ? (
+                  <Field label="Attach to rental (optional)">
+                    <select name="booking_id" className={inputClass} defaultValue="">
+                      <option value="">My account (all rentals)</option>
+                      {upcoming.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.event_name} — {fmtDate(b.start_date)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ) : null}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Field label="Label (optional)">
                     <input name="name" className={inputClass} placeholder="Certificate of insurance 2027" />

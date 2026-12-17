@@ -399,6 +399,7 @@ export default async function CustomerDetailPage({
                         <option value="insurance">Insurance</option>
                         <option value="certificate">Certificate</option>
                         <option value="contract">Contract</option>
+                        <option value="check">Check image</option>
                         <option value="tax">Tax form</option>
                         <option value="other">Other</option>
                       </select>
