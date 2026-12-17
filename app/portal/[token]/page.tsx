@@ -85,8 +85,10 @@ export default async function PortalPage({
     .filter((b) => b.end_date >= today && ["inquiry", "pending", "approved", "confirmed"].includes(b.status))
     .reverse();
   const past = bookings.filter((b) => b.end_date < today || ["completed", "canceled"].includes(b.status));
-  const activeMoney = upcoming.filter((b) => ["approved", "confirmed"].includes(b.status));
-  const outstanding = activeMoney.reduce((sum, b) => sum + b.balance, 0);
+  const openMoney = bookings.filter(
+    (b) => !["inquiry", "canceled", "declined"].includes(b.status) && b.balance > 0,
+  );
+  const outstanding = openMoney.reduce((sum, b) => sum + b.balance, 0);
   const securityHeld = bookings.reduce((sum, b) => sum + Math.max(0, b.security_held), 0);
 
   const waitingContracts = all<Contract & { event_name: string; code: string; start_date: string; space_name: string }>(
@@ -165,7 +167,11 @@ export default async function PortalPage({
           <p className={`mt-1 text-2xl font-semibold tabular-nums ${outstanding > 0 ? "text-amber-700" : "text-ink-900"}`}>
             {fmtMoney(outstanding)}
           </p>
-          <p className="mt-1 text-xs text-ink-500">{activeMoney.length} active booking{activeMoney.length === 1 ? "" : "s"}</p>
+          <p className="mt-1 text-xs text-ink-500">
+            {openMoney.length === 0
+              ? "No open balance"
+              : `${openMoney.length} booking${openMoney.length === 1 ? "" : "s"} with a balance`}
+          </p>
         </div>
         <div className="rounded-xl border border-ink-200 bg-white px-4 py-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-ink-500">Security deposit held</p>
@@ -452,6 +458,7 @@ export default async function PortalPage({
                   <Th>Space</Th>
                   <Th>Status</Th>
                   <Th className="text-right">Total</Th>
+                  <Th className="text-right">Balance</Th>
                 </tr>
               }
             >
@@ -465,6 +472,9 @@ export default async function PortalPage({
                   </Td>
                   <Td className="text-right tabular-nums">
                     <Money cents={b.total_amount} />
+                  </Td>
+                  <Td className={`text-right text-xs font-semibold tabular-nums ${b.balance > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                    {b.balance > 0 ? fmtMoney(b.balance) : "Paid in full"}
                   </Td>
                 </tr>
               ))}
