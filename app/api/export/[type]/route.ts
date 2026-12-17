@@ -72,8 +72,8 @@ function exportBookings(): Response {
       [
         "Code", "Event", "Event type", "Start date", "End date", "Start time", "End time", "Status",
         "Customer", "Company", "Email", "Phone", "Street address", "City", "State", "Zip", "Venue", "Space", "Attendance", "Rate type", "Hours",
-        "Base Rental", "24 hour membership fee", "Cleaning Fee", "Pavilion hours", "Pavilion rate per hour", "Pavilion rental", "Audio Visual",
-        "Add-ons", "Add-on detail", "Discount type", "Discount value", "Discount amount", "Tax rate", "Tax", "Total", "Deposit (refundable)",
+        "Rental", "Membership dues", "Cleaning", "Pavilion hours", "Pavilion rate per hour", "Pavilion", "Audio/Visual",
+        "Add-ons", "Add-on detail", "Discount type", "Discount value", "Discount amount", "Tax rate", "Tax", "Total", "Deposit",
         "Paid", "Balance", "Deposit held", "Contract", "Source", "Created", "Cancellation reason",
       ],
       rows.map((r) => [
