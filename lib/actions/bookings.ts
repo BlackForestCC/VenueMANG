@@ -60,12 +60,16 @@ function findOrCreateCustomer(fd: FormData): number {
   const type = (str(fd, "new_customer_type", "individual") || "individual") as CustomerType;
   const info = run(
     `INSERT INTO customers (name, company, type, email, phone, address, city, state, zip, billing_name, billing_email, billing_address, tax_exempt, notes, portal_token, created_at)
-     VALUES (?, ?, ?, ?, ?, '', '', '', '', ?, ?, '', 0, '', ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, '', ?, ?)`,
     name,
     str(fd, "new_customer_company"),
     type,
     email,
     str(fd, "new_customer_phone"),
+    str(fd, "new_customer_address"),
+    str(fd, "new_customer_city"),
+    str(fd, "new_customer_state"),
+    str(fd, "new_customer_zip"),
     str(fd, "new_customer_company") || name,
     email,
     token(24),

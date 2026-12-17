@@ -49,9 +49,11 @@ function csvResponse(filename: string, csv: string): Response {
 function exportBookings(): Response {
   const rows = all<Row>(
     `SELECT b.code, b.event_name, b.event_type, b.start_date, b.end_date, b.start_time, b.end_time, b.status,
-            c.name AS customer, c.company, c.email, c.phone, v.name AS venue, s.name AS space,
-            b.attendance, b.rate_type, b.hours, b.base_amount, b.membership_fee, b.pavilion_hours, b.pavilion_amount, b.av_fee, b.discount_amount, b.cleaning_fee, b.addon_total,
-            b.tax_amount, b.total_amount, b.deposit_amount, b.source, b.created_at, b.cancellation_reason,
+            c.name AS customer, c.company, c.email, c.phone, c.address, c.city, c.state, c.zip, v.name AS venue, s.name AS space,
+            b.attendance, b.rate_type, b.hours, b.base_amount, b.membership_fee, b.pavilion_hours, b.pavilion_rate, b.pavilion_amount, b.av_fee,
+            b.discount_type, b.discount_value, b.discount_amount, b.cleaning_fee, b.addon_total,
+            (SELECT group_concat(name || ' x' || qty, '; ') FROM booking_addons ba WHERE ba.booking_id = b.id) AS addon_detail,
+            b.tax_rate, b.tax_amount, b.total_amount, b.deposit_amount, b.source, b.created_at, b.cancellation_reason,
             COALESCE((SELECT SUM(CASE WHEN p.kind IN ('deposit','rental','other') THEN p.amount WHEN p.kind = 'refund' THEN -p.amount ELSE 0 END)
               FROM payments p WHERE p.booking_id = b.id AND p.status = 'completed'), 0) AS net_paid,
             COALESCE((SELECT SUM(CASE WHEN p.kind = 'security' THEN p.amount WHEN p.kind = 'security_refund' THEN -p.amount ELSE 0 END)
@@ -69,15 +71,17 @@ function exportBookings(): Response {
     toCSV(
       [
         "Code", "Event", "Event type", "Start date", "End date", "Start time", "End time", "Status",
-        "Customer", "Company", "Email", "Phone", "Venue", "Space", "Attendance", "Rate type", "Hours",
-        "Base amount", "Membership fee", "Pavilion hours", "Pavilion rental", "Audio Visual", "Discount", "Cleaning fee", "Add-ons", "Tax", "Total", "Security deposit",
-        "Paid", "Balance", "Cash deposit held", "Contract", "Source", "Created", "Cancellation reason",
+        "Customer", "Company", "Email", "Phone", "Street address", "City", "State", "Zip", "Venue", "Space", "Attendance", "Rate type", "Hours",
+        "Base Rental", "24 hour membership fee", "Cleaning Fee", "Pavilion hours", "Pavilion rate per hour", "Pavilion rental", "Audio Visual",
+        "Add-ons", "Add-on detail", "Discount type", "Discount value", "Discount amount", "Tax rate", "Tax", "Total", "Deposit (refundable)",
+        "Paid", "Balance", "Deposit held", "Contract", "Source", "Created", "Cancellation reason",
       ],
       rows.map((r) => [
         r.code, r.event_name, r.event_type, r.start_date, r.end_date, r.start_time, r.end_time, r.status,
-        r.customer, r.company, r.email, r.phone, r.venue, r.space, r.attendance, r.rate_type, r.hours,
-        dollars(r.base_amount), dollars(r.membership_fee), r.pavilion_hours, dollars(r.pavilion_amount), dollars(r.av_fee), dollars(r.discount_amount), dollars(r.cleaning_fee), dollars(r.addon_total),
-        dollars(r.tax_amount), dollars(r.total_amount), dollars(r.deposit_amount), dollars(r.net_paid),
+        r.customer, r.company, r.email, r.phone, r.address, r.city, r.state, r.zip, r.venue, r.space, r.attendance, r.rate_type, r.hours,
+        dollars(r.base_amount), dollars(r.membership_fee), dollars(r.cleaning_fee), r.pavilion_hours, dollars(r.pavilion_rate), dollars(r.pavilion_amount), dollars(r.av_fee),
+        dollars(r.addon_total), r.addon_detail ?? "", r.discount_type, r.discount_value, dollars(r.discount_amount), r.tax_rate, dollars(r.tax_amount),
+        dollars(r.total_amount), dollars(r.deposit_amount), dollars(r.net_paid),
         dollars(Math.max(0, Number(r.total_amount ?? 0) - Number(r.net_paid ?? 0))),
         dollars(r.security_held), r.contract_status ?? "none", r.source, r.created_at, r.cancellation_reason,
       ]),

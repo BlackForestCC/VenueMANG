@@ -973,7 +973,7 @@ function DataTab({ me }: { me: { role: string } }) {
   };
   const exports = [
     { href: "/api/export/full", label: "Full data backup (JSON)", hint: "Every table in one file. Keep it somewhere safe." },
-    { href: "/api/export/bookings.csv", label: "Bookings (CSV)", hint: `${counts.bookings} rows with customer, space and money columns.` },
+    { href: "/api/export/bookings.csv", label: "Bookings (CSV)", hint: `${counts.bookings} rows with customer address and the full rental breakout.` },
     { href: "/api/export/customers.csv", label: "Customers (CSV)", hint: `${counts.customers} rows.` },
     { href: "/api/export/payments.csv", label: "Payments (CSV)", hint: `${counts.payments} rows including receipts and refunds.` },
     { href: "/api/export/contracts.csv", label: "Contracts (CSV)", hint: `${counts.contracts} rows with signature status.` },

@@ -479,6 +479,20 @@ export default async function BookingDetailPage({
               {customer.company ? <p className="text-xs text-ink-500">{customer.company}</p> : null}
               <p className="text-xs text-ink-600">{customer.email || "No email"}</p>
               <p className="text-xs text-ink-600">{customer.phone || "No phone"}</p>
+              <div className="border-t border-ink-100 pt-2 text-xs text-ink-600">
+                <p className="mb-0.5 font-medium text-ink-700">Address</p>
+                {customer.address || customer.city || customer.state || customer.zip ? (
+                  <>
+                    {customer.address ? <p>{customer.address}</p> : null}
+                    <p>
+                      {[customer.city, customer.state].filter(Boolean).join(", ")}
+                      {customer.zip ? ` ${customer.zip}` : ""}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-ink-400">No address on file.</p>
+                )}
+              </div>
               <Badge label={customer.type} tone="draft" />
               <div className="border-t border-ink-100 pt-2">
                 <a

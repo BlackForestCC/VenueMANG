@@ -234,6 +234,18 @@ export default function BookingForm(props: Props) {
                 <Field label="Organization" className="sm:col-span-2">
                   <Input name="new_customer_company" placeholder="Company or organization name" />
                 </Field>
+                <Field label="Street address" className="col-span-2 sm:col-span-2">
+                  <Input name="new_customer_address" placeholder="12 Oak Street" />
+                </Field>
+                <Field label="City">
+                  <Input name="new_customer_city" placeholder="Colorado Springs" />
+                </Field>
+                <Field label="State">
+                  <Input name="new_customer_state" placeholder="CO" />
+                </Field>
+                <Field label="Zip" className="col-span-2 sm:col-span-2">
+                  <Input name="new_customer_zip" placeholder="80908" />
+                </Field>
               </div>
             )}
             <p className="text-[11px] text-ink-500">
