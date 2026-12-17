@@ -30,8 +30,13 @@ const CONTRACT_PLACEHOLDERS = [
 
 const EMAIL_PLACEHOLDERS = [
   "customer_name", "customer_email", "event_name", "event_type", "booking_code", "event_date",
-  "start_time", "end_time", "space_name", "venue_name", "total", "balance", "amount", "deposit",
-  "receipt_no", "contract_url", "payment_url", "portal_url", "org_name", "org_email", "org_phone",
+  "start_time", "end_time", "event_date_long", "start_time_long", "end_time_long",
+  "space_name", "venue_name", "venue_address", "total", "balance", "paid",
+  "amount", "deposit", "receipt_no", "contract_url", "payment_url", "portal_url",
+  "attendance", "room_config", "setup_minutes", "cleanup_minutes", "tables_qty", "chairs_qty", "kitchen",
+  "equipment", "accommodations", "requests", "booking_terms", "cancellation_policy",
+  "days_until", "when_text", "balance_message", "insurance_message",
+  "org_name", "org_email", "org_phone", "org_address",
 ];
 
 function Banner({ ok, err }: { ok?: string; err?: string }) {

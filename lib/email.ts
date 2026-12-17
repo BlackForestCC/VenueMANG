@@ -1,7 +1,8 @@
 import { all, get, run } from "./db";
-import { nowISO } from "./utils";
+import { fmtDate, fmtTime, nowISO } from "./utils";
 import { getSettings } from "./settings";
 import type { Booking, Customer, EmailTemplate, Message, Space, Venue } from "./types";
+import { REMINDER_TEMPLATES } from "./reminder-templates";
 
 export const DEFAULT_TEMPLATES: { key: string; name: string; subject: string; body: string }[] = [
   {
@@ -152,8 +153,10 @@ We processed your security deposit refund of {{amount}} for {{event_name}}.
 
 Refunds usually appear in 5 to 10 business days.
 
-{{org_name}}`,
+{{org_name}}
+`,
   },
+  ...REMINDER_TEMPLATES,
 ];
 
 export function templateVars(
@@ -174,15 +177,34 @@ export function templateVars(
     event_type: booking.event_type,
     booking_code: booking.code,
     event_date: booking.start_date,
+    event_date_long: fmtDate(booking.start_date),
     start_time: booking.start_time,
+    start_time_long: fmtTime(booking.start_time),
     end_time: booking.end_time,
+    end_time_long: fmtTime(booking.end_time),
     space_name: space?.name ?? "",
     venue_name: venue?.name ?? "",
-    venue_address: venue ? `${venue.address}, ${venue.city}` : "",
+    venue_address: venue
+      ? [venue.address, venue.city, [venue.state, venue.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")
+      : "",
     total: money(booking.total_amount),
     balance: money(Number(extra.balance_cents ?? 0)),
     amount: money(Number(extra.amount_cents ?? 0)),
     deposit: money(booking.deposit_amount),
+    paid: money(Number(extra.paid_cents ?? 0)),
+    attendance: String(booking.attendance ?? 0),
+    room_config: booking.room_config || "Standard setup",
+    setup_minutes: String(booking.setup_minutes ?? 0),
+    cleanup_minutes: String(booking.cleanup_minutes ?? 0),
+    tables_qty: String(booking.tables_qty ?? 0),
+    chairs_qty: String(booking.chairs_qty ?? 0),
+    kitchen: booking.kitchen ? "Yes" : "No",
+    equipment: booking.equipment || "None",
+    accommodations: booking.accommodations || "None",
+    requests: booking.requests || "None",
+    booking_terms: settings.booking_terms || "",
+    cancellation_policy: settings.cancellation_policy || "",
+    org_address: settings.org_address,
     receipt_no: extra.receipt_no ?? "",
     contract_url: extra.contract_url ?? "",
     payment_url: extra.payment_url ?? "",

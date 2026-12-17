@@ -16,8 +16,13 @@ const TABS = [
 
 const PLACEHOLDERS = [
   "customer_name", "customer_email", "event_name", "event_type", "booking_code", "event_date",
-  "start_time", "end_time", "space_name", "venue_name", "total", "balance", "amount", "deposit",
-  "receipt_no", "contract_url", "payment_url", "portal_url", "org_name", "org_email", "org_phone",
+  "start_time", "end_time", "event_date_long", "start_time_long", "end_time_long",
+  "space_name", "venue_name", "venue_address", "total", "balance", "paid",
+  "amount", "deposit", "receipt_no", "contract_url", "payment_url", "portal_url",
+  "attendance", "room_config", "setup_minutes", "cleanup_minutes", "tables_qty", "chairs_qty", "kitchen",
+  "equipment", "accommodations", "requests", "booking_terms", "cancellation_policy",
+  "days_until", "when_text", "balance_message", "insurance_message",
+  "org_name", "org_email", "org_phone", "org_address",
 ];
 
 export default async function CommunicationsPage({
@@ -73,6 +78,28 @@ function TemplatesTab() {
 
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader
+          title="Automatic reminders"
+          subtitle="The app checks bookings every hour and prepares two reminders. Each booking gets each reminder one time."
+        />
+        <div className="space-y-2 px-5 py-4 text-xs leading-relaxed text-ink-600">
+          <p>
+            <span className="font-medium text-ink-800">30 days before the event:</span> uses the "30-day reminder"
+            template. It shows the balance due and asks for proof of Event insurance when it is not on file.
+          </p>
+          <p>
+            <span className="font-medium text-ink-800">7 days before the event:</span> uses the "7-day reminder and
+            welcome letter" template. It shows an unpaid balance, asks for proof of Event insurance when it is still
+            missing, and includes the welcome letter with the event details.
+          </p>
+          <p className="text-[11px] text-ink-500">
+            Reminders go to approved and confirmed bookings with a customer email. See the Outbox tab for prepared
+            messages. If a customer sends a document or pays after a reminder, the next reminder shows the new status.
+          </p>
+        </div>
+      </Card>
+
       <Card>
         <CardHeader
           title="How templates work"

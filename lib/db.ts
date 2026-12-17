@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { applyAdminFromEnv, seedDatabase } from "./seed";
 import { DEFAULT_CONTRACT_BODY, OLD_DEFAULT_CONTRACT_BODY } from "./contract-body";
+import { REMINDER_TEMPLATES } from "./reminder-templates";
 import { setTimeZone } from "./utils";
 
 export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
@@ -305,6 +306,15 @@ function migrateRentalSections(database: Database.Database): void {
   database.prepare("UPDATE contract_templates SET body = ? WHERE body = ?").run(DEFAULT_CONTRACT_BODY, OLD_DEFAULT_CONTRACT_BODY);
 }
 
+// Add the automatic reminder email templates to existing databases. Edits to an
+// existing template are kept.
+function ensureReminderTemplates(database: Database.Database): void {
+  const insert = database.prepare(
+    "INSERT OR IGNORE INTO email_templates (key, name, subject, body, active) VALUES (?, ?, ?, ?, 1)",
+  );
+  for (const t of REMINDER_TEMPLATES) insert.run(t.key, t.name, t.subject, t.body);
+}
+
 function createDb(): Database.Database {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const database = new Database(DB_FILE);
@@ -317,6 +327,7 @@ function createDb(): Database.Database {
     const seed = database.transaction(() => seedDatabase(database));
     seed();
   }
+  ensureReminderTemplates(database);
   applyAdminFromEnv(database);
   const tz = database.prepare("SELECT value FROM settings WHERE key = 'time_zone'").get() as { value: string } | undefined;
   setTimeZone(tz?.value);
