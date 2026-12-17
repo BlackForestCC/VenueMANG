@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { seedDatabase } from "./seed";
+import { applyAdminFromEnv, seedDatabase } from "./seed";
 import { setTimeZone } from "./utils";
 
 export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
@@ -285,6 +285,7 @@ function createDb(): Database.Database {
     const seed = database.transaction(() => seedDatabase(database));
     seed();
   }
+  applyAdminFromEnv(database);
   const tz = database.prepare("SELECT value FROM settings WHERE key = 'time_zone'").get() as { value: string } | undefined;
   setTimeZone(tz?.value);
   return database;

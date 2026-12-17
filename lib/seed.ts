@@ -11,6 +11,51 @@ function hashPassword(password: string): string {
   return `scrypt:${salt}:${hash}`;
 }
 
+function adminFingerprint(email: string, password: string): string {
+  return crypto.createHash("sha256").update(`${email}:${password}`).digest("hex");
+}
+
+/**
+ * Make the administrator sign-in match ADMIN_EMAIL and ADMIN_PASSWORD.
+ * Runs on each start, but writes only when those two values change. This lets
+ * the owner reset a lost password from the Render Environment tab. An old
+ * password is never shown or logged.
+ */
+export function applyAdminFromEnv(db: Database.Database): void {
+  const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!email || !password) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    console.warn("[seed] ADMIN_EMAIL is not a valid email address. Administrator sign-in was not changed.");
+    return;
+  }
+  const fingerprint = adminFingerprint(email, password);
+  const saved = db.prepare("SELECT value FROM settings WHERE key = 'admin_password_fingerprint'").get() as
+    | { value: string }
+    | undefined;
+  if (saved?.value === fingerprint) return;
+  const existing = db.prepare("SELECT id FROM users WHERE lower(email) = ?").get(email) as
+    | { id: number }
+    | undefined;
+  if (existing) {
+    db.prepare("UPDATE users SET password_hash = ?, role = 'admin', active = 1 WHERE id = ?").run(
+      hashPassword(password),
+      existing.id,
+    );
+  } else {
+    db.prepare(
+      "INSERT INTO users (name, email, password_hash, role, phone, active, created_at) VALUES (?, ?, ?, 'admin', '', 1, ?)",
+    ).run(
+      (process.env.ADMIN_NAME || "Administrator").trim() || "Administrator",
+      email,
+      hashPassword(password),
+      new Date().toISOString(),
+    );
+  }
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_password_fingerprint', ?)").run(fingerprint);
+  console.log(`[seed] Administrator sign-in set for ${email} from ADMIN_EMAIL and ADMIN_PASSWORD.`);
+}
+
 const NOW = new Date().toISOString();
 
 function isoDate(offsetDays: number): string {
@@ -103,6 +148,9 @@ function seedClean(db: Database.Database): void {
     console.log(`[seed] First administrator: ${adminEmail} / ${adminPassword}`);
     console.log("[seed] Set ADMIN_EMAIL and ADMIN_PASSWORD in the environment to choose your own. This password is shown only in this log.");
   } else {
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_password_fingerprint', ?)").run(
+      adminFingerprint(adminEmail, adminPassword),
+    );
     console.log(`[seed] First administrator: ${adminEmail} (password from ADMIN_PASSWORD).`);
   }
 }

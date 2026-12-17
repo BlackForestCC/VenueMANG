@@ -32,6 +32,13 @@ deletes local files on each deploy, restart and idle spin-down.
    If you did not set `ADMIN_PASSWORD`, the first start makes a random password
    and prints it once in the Render **Logs** tab, in a line that starts with
    `[seed]`.
+
+   To change or reset the administrator sign-in later, edit `ADMIN_EMAIL` and
+   `ADMIN_PASSWORD` in the Render **Environment** tab and save. Render deploys
+   again, and the app sets that sign-in on start. If the email has no account
+   yet, the app makes a new administrator with that email. The app writes only
+   when the email or password changes, so a later password change in the app is
+   kept.
 5. In **Settings > Organisation**, set the portal base address to the live
    address. Contract and portal links in emails use this value. Also fill in
    the cancellation policy and renter rules, and check the tax and discount
