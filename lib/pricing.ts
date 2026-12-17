@@ -21,14 +21,25 @@ export interface QuoteInput {
   memberDiscount: number;
   nonprofitDiscount: number;
   cleaningFee?: number;
+  membershipFee?: number;
+  pavilionHours?: number;
+  pavilionRate?: number;
+  pavilionMinHours?: number;
+  avFee?: number;
   securityDeposit?: number;
   depositPercent?: number;
+  depositFixed?: number;
 }
 
 export interface Quote {
   base_amount: number;
   discount_amount: number;
   cleaning_fee: number;
+  membership_fee: number;
+  pavilion_hours: number;
+  pavilion_rate: number;
+  pavilion_amount: number;
+  av_fee: number;
   addon_total: number;
   tax_amount: number;
   total_amount: number;
@@ -62,10 +73,21 @@ export function rateFor(rateType: RateType, hours: number, days: number, space: 
   };
 }
 
+export function pavilionBillableHours(hours: number, minHours: number): number {
+  if (!(hours > 0)) return 0;
+  return Math.max(hours, minHours > 0 ? minHours : 0);
+}
+
 export function calcQuote(input: QuoteInput): Quote {
   const { amount: base, label, rate } = rateFor(input.rateType, input.hours, input.days, input.space);
   const addonTotal = input.addons.reduce((sum, a) => sum + Math.round(a.qty * a.unitPrice), 0);
   const cleaning = input.cleaningFee ?? input.space.cleaning_fee ?? 0;
+  const membership = Math.max(0, Math.round(input.membershipFee ?? 0));
+  const pavilionRate = Math.max(0, Math.round(input.pavilionRate ?? 0));
+  const pavilionHoursRaw = Math.max(0, input.pavilionHours ?? 0);
+  const pavilionHours = pavilionBillableHours(pavilionHoursRaw, input.pavilionMinHours ?? 2);
+  const pavilionAmount = Math.round(pavilionHours * pavilionRate);
+  const av = Math.max(0, Math.round(input.avFee ?? 0));
 
   let discountPercent = 0;
   let discountFlat = 0;
@@ -77,19 +99,26 @@ export function calcQuote(input: QuoteInput): Quote {
   let discount = Math.round((base * discountPercent) / 100) + discountFlat;
   discount = Math.max(0, Math.min(discount, base));
 
-  const taxableBase = Math.max(0, base - discount + cleaning + addonTotal);
+  const taxableBase = Math.max(0, base - discount + cleaning + membership + pavilionAmount + av + addonTotal);
   const tax = input.taxEnabled ? Math.round((taxableBase * input.taxRate) / 100) : 0;
   const total = taxableBase + tax;
 
   const deposit =
     input.securityDeposit && input.securityDeposit > 0
       ? Math.round(input.securityDeposit)
-      : Math.round((total * (input.depositPercent ?? 25)) / 100);
+      : input.depositFixed && input.depositFixed > 0
+        ? Math.round(input.depositFixed)
+        : Math.round((total * (input.depositPercent ?? 25)) / 100);
 
   return {
     base_amount: base,
     discount_amount: discount,
     cleaning_fee: cleaning,
+    membership_fee: membership,
+    pavilion_hours: pavilionHoursRaw,
+    pavilion_rate: pavilionRate,
+    pavilion_amount: pavilionAmount,
+    av_fee: av,
     addon_total: addonTotal,
     tax_amount: tax,
     total_amount: total,

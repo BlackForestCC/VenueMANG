@@ -132,6 +132,11 @@ export interface Booking {
   discount_value: number;
   discount_amount: number;
   cleaning_fee: number;
+  membership_fee: number;
+  pavilion_hours: number;
+  pavilion_rate: number;
+  pavilion_amount: number;
+  av_fee: number;
   addon_total: number;
   tax_rate: number;
   tax_amount: number;
@@ -304,6 +309,11 @@ export interface Settings {
   email_from: string;
   payment_provider: string;
   deposit_percent: number;
+  deposit_fixed: number;
+  membership_fee: number;
+  av_fee: number;
+  pavilion_rate: number;
+  pavilion_min_hours: number;
   portal_base_url: string;
   time_zone: string;
 }

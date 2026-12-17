@@ -243,7 +243,13 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
     memberDiscount: settings.member_discount,
     nonprofitDiscount: settings.nonprofit_discount,
     cleaningFee: space.cleaning_fee,
+    membershipFee: settings.membership_fee,
+    pavilionHours: 0,
+    pavilionRate: settings.pavilion_rate,
+    pavilionMinHours: settings.pavilion_min_hours,
+    avFee: settings.av_fee,
     depositPercent: settings.deposit_percent,
+    depositFixed: settings.deposit_fixed,
   });
 
   const status = settings.auto_approve ? "approved" : "inquiry";
@@ -252,9 +258,10 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
   const info = run(
     `INSERT INTO bookings (code, venue_id, space_id, customer_id, event_name, event_type, description, start_date, end_date,
       start_time, end_time, attendance, equipment, requests, status, rate_type, hours, base_amount, discount_type,
-      discount_value, discount_amount, cleaning_fee, addon_total, tax_rate, tax_amount, total_amount, deposit_amount,
+      discount_value, discount_amount, cleaning_fee, membership_fee, pavilion_hours, pavilion_rate, pavilion_amount, av_fee,
+      addon_total, tax_rate, tax_amount, total_amount, deposit_amount,
       source, template_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', ?, ?, ?)`,
     code,
     venue.id,
     space.id,
@@ -277,6 +284,11 @@ export async function submitInquiry(_prev: InquiryState, formData: FormData): Pr
     0,
     quote.discount_amount,
     quote.cleaning_fee,
+    quote.membership_fee,
+    quote.pavilion_hours,
+    quote.pavilion_rate,
+    quote.pavilion_amount,
+    quote.av_fee,
     quote.addon_total,
     settings.tax_rate,
     quote.tax_amount,

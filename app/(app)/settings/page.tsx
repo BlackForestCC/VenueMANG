@@ -3,7 +3,7 @@ import { all, get } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getSettings, TIME_ZONES } from "@/lib/settings";
 import { fmtDate, fmtDateTime, fmtMoney, nowISO } from "@/lib/utils";
-import { saveOrgSettings, createVenue, saveVenue, toggleVenue, createSpace, saveSpace, toggleSpace, createAddon, saveAddon, toggleAddon, updateSpaceRatesBulk, createContractTemplate, saveContractTemplate, setDefaultTemplate, deleteContractTemplate } from "@/lib/actions/settings";
+import { saveOrgSettings, saveRentalFees, createVenue, saveVenue, toggleVenue, createSpace, saveSpace, toggleSpace, createAddon, saveAddon, toggleAddon, updateSpaceRatesBulk, createContractTemplate, saveContractTemplate, setDefaultTemplate, deleteContractTemplate } from "@/lib/actions/settings";
 import { createUser, updateUserRole, resetUserPassword, toggleUserActive } from "@/lib/actions/users";
 import type { Addon, ActivityLog, ContractTemplate, Space, User, Venue } from "@/lib/types";
 
@@ -24,7 +24,7 @@ const CONTRACT_PLACEHOLDERS = [
   "customer_name", "customer_company", "customer_email",
   "event_name", "event_type", "booking_code", "space_name", "venue_name",
   "event_date", "start_time", "end_time", "attendance",
-  "subtotal", "cleaning_fee", "discount", "tax", "total", "deposit", "balance",
+  "subtotal", "base_rental", "membership_fee", "cleaning_fee", "pavilion", "audio_visual", "addons", "discount", "tax", "total", "deposit", "balance",
   "cancellation_policy", "booking_terms", "signed_name", "signed_date",
 ];
 
@@ -142,7 +142,7 @@ function OrganisationTab() {
             <Field label="Minimum notice (hours)" hint="Inquiries closer than this need staff review.">
               <Input name="min_lead_hours" type="number" min={0} step={1} defaultValue={settings.min_lead_hours} />
             </Field>
-            <Field label="Security deposit (%)" hint="Default refundable deposit as a share of the total.">
+            <Field label="Security deposit (%)" hint="Used only when the fixed deposit in Pricing and spaces is 0.">
               <Input name="deposit_percent" type="number" min={0} max={100} step={0.5} defaultValue={settings.deposit_percent} />
             </Field>
             <Field label="Payment provider">
@@ -207,6 +207,7 @@ function OrganisationTab() {
 }
 
 function PricingTab() {
+  const settings = getSettings();
   const venues = all<Venue>("SELECT * FROM venues ORDER BY name");
   const spaces = all<Space>("SELECT * FROM spaces ORDER BY venue_id, sort_order, name");
   const addons = all<Addon>("SELECT * FROM addons ORDER BY active DESC, name");
@@ -217,7 +218,7 @@ function PricingTab() {
       <Card>
         <CardHeader
           title="How pricing works"
-          subtitle="A booking total is: rate for the chosen duration + add-ons − discount + cleaning fee + tax. Security deposits are refundable and never count as revenue."
+          subtitle="A rental has six sections: Base Rental, 24 hour membership fee, Cleaning Fee, Pavilion rental, Audio Visual and Deposit. The total is the first five plus other add-ons, minus discounts, plus tax. The Deposit is refundable and never counts as revenue."
         />
         <div className="grid grid-cols-1 gap-3 px-5 py-4 text-xs text-ink-600 sm:grid-cols-3">
           <p>
@@ -233,6 +234,38 @@ function PricingTab() {
             and cleanup time.
           </p>
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Rental fee defaults"
+          subtitle="These values fill in for each new booking. Staff can change them on each booking. The Cleaning Fee comes from the space."
+        />
+        <form action={saveRentalFees} className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-3">
+          <Field label="24 hour membership fee ($)">
+            <Input name="membership_fee" type="number" min={0} step="0.01" defaultValue={(settings.membership_fee / 100).toFixed(2)} />
+          </Field>
+          <Field label="Audio Visual ($)">
+            <Input name="av_fee" type="number" min={0} step="0.01" defaultValue={(settings.av_fee / 100).toFixed(2)} />
+          </Field>
+          <Field label="Deposit (refundable) ($)" hint="Set 0 to use the percent in Organisation.">
+            <Input name="deposit_fixed" type="number" min={0} step="0.01" defaultValue={(settings.deposit_fixed / 100).toFixed(2)} />
+          </Field>
+          <Field label="Pavilion rental rate ($ per hour)">
+            <Input name="pavilion_rate" type="number" min={0} step="0.01" defaultValue={(settings.pavilion_rate / 100).toFixed(2)} />
+          </Field>
+          <Field label="Pavilion minimum hours" hint="A shorter pavilion rental is charged as this many hours.">
+            <Input name="pavilion_min_hours" type="number" min={0} step={1} defaultValue={settings.pavilion_min_hours} />
+          </Field>
+          <div className="flex items-end">
+            <button type="submit" className={buttonClass("primary")}>
+              Save rental fees
+            </button>
+          </div>
+          <p className="text-[11px] text-ink-500 sm:col-span-3">
+            The Cleaning Fee is set on each space below. The Deposit is refundable and does not count in the total.
+          </p>
+        </form>
       </Card>
 
       <Card>
@@ -316,7 +349,7 @@ function PricingTab() {
                       <Field label="Full-day rate ($)">
                         <Input name="full_day_rate" type="number" min={0} step="0.01" defaultValue={(space.full_day_rate / 100).toFixed(2)} />
                       </Field>
-                      <Field label="Cleaning fee ($)">
+                      <Field label="Cleaning Fee ($)">
                         <Input name="cleaning_fee" type="number" min={0} step="0.01" defaultValue={(space.cleaning_fee / 100).toFixed(2)} />
                       </Field>
                       <div className="flex items-end gap-2 sm:col-span-2">
@@ -370,8 +403,8 @@ function PricingTab() {
             <Field label="Full-day rate ($)">
               <Input name="full_day_rate" type="number" min={0} step="0.01" defaultValue="300" />
             </Field>
-            <Field label="Cleaning fee ($)">
-              <Input name="cleaning_fee" type="number" min={0} step="0.01" defaultValue="50" />
+            <Field label="Cleaning Fee ($)">
+              <Input name="cleaning_fee" type="number" min={0} step="0.01" defaultValue="300" />
             </Field>
             <Field label="Setup minutes">
               <Input name="setup_minutes" type="number" min={0} defaultValue={30} />

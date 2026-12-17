@@ -96,7 +96,12 @@ function seedClean(db: Database.Database): void {
     ["booking_terms", ""],
     ["email_from", "Black Forest Community Center <bfccteam@gmail.com>"],
     ["payment_provider", "manual"],
-    ["deposit_percent", "25"],
+    ["deposit_percent", "0"],
+    ["deposit_fixed", "50000"],
+    ["membership_fee", "25000"],
+    ["av_fee", "25000"],
+    ["pavilion_rate", "10000"],
+    ["pavilion_min_hours", "2"],
     ["portal_base_url", ""],
     ["time_zone", "America/Denver"],
   ];

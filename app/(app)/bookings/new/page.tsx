@@ -59,6 +59,11 @@ export default async function NewBookingPage({
         memberDiscount={settings.member_discount}
         nonprofitDiscount={settings.nonprofit_discount}
         depositPercent={settings.deposit_percent}
+        depositFixed={settings.deposit_fixed}
+        membershipFee={settings.membership_fee}
+        avFee={settings.av_fee}
+        pavilionRate={settings.pavilion_rate}
+        pavilionMinHours={settings.pavilion_min_hours}
         defaults={{ date: date ?? todayISO(), spaceId }}
       />
     </div>

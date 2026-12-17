@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { applyAdminFromEnv, seedDatabase } from "./seed";
+import { DEFAULT_CONTRACT_BODY, OLD_DEFAULT_CONTRACT_BODY } from "./contract-body";
 import { setTimeZone } from "./utils";
 
 export const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
@@ -113,6 +114,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   discount_value REAL NOT NULL DEFAULT 0,
   discount_amount INTEGER NOT NULL DEFAULT 0,
   cleaning_fee INTEGER NOT NULL DEFAULT 0,
+  membership_fee INTEGER NOT NULL DEFAULT 0,
+  pavilion_hours REAL NOT NULL DEFAULT 0,
+  pavilion_rate INTEGER NOT NULL DEFAULT 0,
+  pavilion_amount INTEGER NOT NULL DEFAULT 0,
+  av_fee INTEGER NOT NULL DEFAULT 0,
   addon_total INTEGER NOT NULL DEFAULT 0,
   tax_rate REAL NOT NULL DEFAULT 0,
   tax_amount INTEGER NOT NULL DEFAULT 0,
@@ -274,12 +280,38 @@ CREATE INDEX IF NOT EXISTS idx_messages_booking ON messages(booking_id);
 CREATE INDEX IF NOT EXISTS idx_activity_created ON activity_logs(created_at);
 `;
 
+// Existing databases get the six rental sections: membership fee, pavilion
+// rental, audio visual, plus a fixed refundable deposit. Runs once.
+function migrateRentalSections(database: Database.Database): void {
+  const cols = database.prepare("PRAGMA table_info(bookings)").all() as { name: string }[];
+  if (cols.some((c) => c.name === "membership_fee")) return;
+  database.exec(`
+    ALTER TABLE bookings ADD COLUMN membership_fee INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN pavilion_hours REAL NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN pavilion_rate INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN pavilion_amount INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN av_fee INTEGER NOT NULL DEFAULT 0;
+  `);
+  const insertSetting = database.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
+  const defaults: [string, string][] = [
+    ["membership_fee", "25000"],
+    ["av_fee", "25000"],
+    ["pavilion_rate", "10000"],
+    ["pavilion_min_hours", "2"],
+    ["deposit_fixed", "50000"],
+  ];
+  for (const [key, value] of defaults) insertSetting.run(key, value);
+  database.prepare("UPDATE spaces SET cleaning_fee = 30000 WHERE cleaning_fee = 0").run();
+  database.prepare("UPDATE contract_templates SET body = ? WHERE body = ?").run(DEFAULT_CONTRACT_BODY, OLD_DEFAULT_CONTRACT_BODY);
+}
+
 function createDb(): Database.Database {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const database = new Database(DB_FILE);
   database.pragma("journal_mode = WAL");
   database.pragma("foreign_keys = ON");
   database.exec(SCHEMA);
+  migrateRentalSections(database);
   const count = database.prepare("SELECT COUNT(*) AS c FROM users").get() as { c: number };
   if (count.c === 0) {
     const seed = database.transaction(() => seedDatabase(database));

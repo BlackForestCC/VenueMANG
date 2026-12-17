@@ -156,8 +156,14 @@ function quoteFor(booking: Booking): {
     memberDiscount: settings.member_discount,
     nonprofitDiscount: settings.nonprofit_discount,
     cleaningFee: booking.cleaning_fee >= 0 ? booking.cleaning_fee : space.cleaning_fee,
+    membershipFee: booking.membership_fee,
+    pavilionHours: booking.pavilion_hours,
+    pavilionRate: booking.pavilion_rate || settings.pavilion_rate,
+    pavilionMinHours: settings.pavilion_min_hours,
+    avFee: booking.av_fee,
     securityDeposit: booking.deposit_amount,
     depositPercent: settings.deposit_percent,
+    depositFixed: settings.deposit_fixed,
   });
   return { space, customer, quote };
 }
@@ -195,15 +201,27 @@ function recalc(bookingId: number, opts: { securityDeposit?: number; taxRate?: n
     memberDiscount: settings.member_discount,
     nonprofitDiscount: settings.nonprofit_discount,
     cleaningFee: booking.cleaning_fee,
+    membershipFee: booking.membership_fee,
+    pavilionHours: booking.pavilion_hours,
+    pavilionRate: booking.pavilion_rate || settings.pavilion_rate,
+    pavilionMinHours: settings.pavilion_min_hours,
+    avFee: booking.av_fee,
     securityDeposit: opts.securityDeposit ?? booking.deposit_amount,
     depositPercent: settings.deposit_percent,
+    depositFixed: settings.deposit_fixed,
   });
   run(
-    `UPDATE bookings SET base_amount = ?, discount_amount = ?, cleaning_fee = ?, addon_total = ?, tax_rate = ?, tax_amount = ?,
+    `UPDATE bookings SET base_amount = ?, discount_amount = ?, cleaning_fee = ?, membership_fee = ?, pavilion_hours = ?, pavilion_rate = ?,
+       pavilion_amount = ?, av_fee = ?, addon_total = ?, tax_rate = ?, tax_amount = ?,
        total_amount = ?, deposit_amount = ?, hours = ?, updated_at = ? WHERE id = ?`,
     fresh.base_amount,
     fresh.discount_amount,
     fresh.cleaning_fee,
+    fresh.membership_fee,
+    fresh.pavilion_hours,
+    fresh.pavilion_rate,
+    fresh.pavilion_amount,
+    fresh.av_fee,
     fresh.addon_total,
     taxEnabled ? taxRate : 0,
     fresh.tax_amount,
@@ -306,6 +324,9 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
   const discountValue =
     discountType === "custom_amount" ? parseMoneyToCents(fd.get("discount_amount")) : num(fd, "discount_percent");
   const securityDeposit = parseMoneyToCents(fd.get("security_deposit"));
+  const membershipFee = fd.has("membership_fee") ? parseMoneyToCents(fd.get("membership_fee")) : settings.membership_fee;
+  const avFee = fd.has("av_fee") ? parseMoneyToCents(fd.get("av_fee")) : settings.av_fee;
+  const pavilionHours = Math.max(0, num(fd, "pavilion_hours"));
   const days = Math.max(
     1,
     Math.round((new Date(endDate + "T12:00:00").getTime() - new Date(startDate + "T12:00:00").getTime()) / 86400000) + 1,
@@ -325,8 +346,14 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     memberDiscount: settings.member_discount,
     nonprofitDiscount: settings.nonprofit_discount,
     cleaningFee: parseMoneyToCents(fd.get("cleaning_fee")) || space.cleaning_fee,
+    membershipFee,
+    pavilionHours,
+    pavilionRate: settings.pavilion_rate,
+    pavilionMinHours: settings.pavilion_min_hours,
+    avFee,
     securityDeposit: securityDeposit || undefined,
     depositPercent: settings.deposit_percent,
+    depositFixed: settings.deposit_fixed,
   });
 
   const status: BookingStatus = settings.auto_approve === 1 ? "pending" : "inquiry";
@@ -340,9 +367,9 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
         `INSERT INTO bookings (code, venue_id, space_id, customer_id, event_name, event_type, description, start_date, end_date,
           start_time, end_time, setup_minutes, cleanup_minutes, attendance, room_config, tables_qty, chairs_qty, kitchen, equipment,
           accommodations, requests, status, rate_type, hours, base_amount, discount_type, discount_value, discount_amount,
-          cleaning_fee, addon_total, tax_rate, tax_amount, total_amount, deposit_amount, coordinator_id, internal_notes,
+          cleaning_fee, membership_fee, pavilion_hours, pavilion_rate, pavilion_amount, av_fee, addon_total, tax_rate, tax_amount, total_amount, deposit_amount, coordinator_id, internal_notes,
           source, template_id, contract_id, created_at, updated_at, canceled_at, cancellation_reason, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'internal', ?, NULL, ?, ?, NULL, '', ?)`,
+         VALUES (${Array(41).fill("?").join(", ")}, 'internal', ?, NULL, ?, ?, NULL, '', ?)`,
         nextCode(),
         space.venue_id,
         space.id,
@@ -372,6 +399,11 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
         discountValue,
         quote.discount_amount,
         quote.cleaning_fee,
+        quote.membership_fee,
+        quote.pavilion_hours,
+        quote.pavilion_rate,
+        quote.pavilion_amount,
+        quote.av_fee,
         quote.addon_total,
         settings.tax_enabled === 1 ? settings.tax_rate : 0,
         quote.tax_amount,
@@ -504,15 +536,24 @@ export async function updateBookingPricing(fd: FormData): Promise<void> {
       : num(fd, "discount_percent");
   const securityDeposit = parseMoneyToCents(fd.get("security_deposit"));
   const cleaningFee = parseMoneyToCents(fd.get("cleaning_fee"));
+  const membershipFee = fd.has("membership_fee") ? parseMoneyToCents(fd.get("membership_fee")) : booking.membership_fee;
+  const avFee = fd.has("av_fee") ? parseMoneyToCents(fd.get("av_fee")) : booking.av_fee;
+  const pavilionHours = fd.has("pavilion_hours") ? Math.max(0, num(fd, "pavilion_hours")) : booking.pavilion_hours;
+  const settings = getSettings();
 
   tx(() => {
     run(
-      `UPDATE bookings SET rate_type = ?, discount_type = ?, discount_value = ?, cleaning_fee = ?, deposit_amount = ?,
+      `UPDATE bookings SET rate_type = ?, discount_type = ?, discount_value = ?, cleaning_fee = ?, membership_fee = ?,
+        pavilion_hours = ?, pavilion_rate = ?, av_fee = ?, deposit_amount = ?,
         tax_rate = ?, updated_at = ? WHERE id = ?`,
       rateType,
       discountType,
       discountValue,
       cleaningFee,
+      membershipFee,
+      pavilionHours,
+      booking.pavilion_rate || settings.pavilion_rate,
+      avFee,
       securityDeposit,
       booking.tax_rate,
       nowISO(),

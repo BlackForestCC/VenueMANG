@@ -1,46 +1,10 @@
 import { all, get, run } from "./db";
 import { fmtDate, fmtTime, nowISO } from "./utils";
 import { getSettings } from "./settings";
+import { DEFAULT_CONTRACT_BODY } from "./contract-body";
 import type { Booking, Contract, Customer, Space, Venue } from "./types";
 
-export const DEFAULT_CONTRACT_BODY = `FACILITY RENTAL AGREEMENT
-
-This agreement is between {{org_name}} ("Venue") and {{customer_name}}{{customer_company}} ("Renter").
-
-1. EVENT
-Event: {{event_name}} ({{event_type}})
-Space: {{space_name}}
-Date: {{event_date}}
-Time: {{start_time}} to {{end_time}}
-Expected attendance: {{attendance}}
-
-2. FEES
-Rental subtotal: {{subtotal}}
-Cleaning fee: {{cleaning_fee}}
-Discount: {{discount}}
-Tax: {{tax}}
-Total: {{total}}
-Refundable security deposit: {{deposit}}
-
-3. PAYMENT
-The security deposit and any balance are due before the event date. The Venue refunds the security deposit after the event, less the cost of repairs or extra cleaning.
-
-4. CANCELLATION
-{{cancellation_policy}}
-
-5. RENTER RULES
-{{booking_terms}}
-
-6. LIABILITY AND INSURANCE
-The Renter is responsible for the conduct of guests and for any damage to the premises. The Renter must give the Venue a certificate of insurance when the Venue asks for it.
-
-7. SIGNATURE
-By signing, the Renter agrees to this agreement.
-
-Renter: {{customer_name}}
-Signed: {{signed_name}}
-Date: {{signed_date}}
-On file with {{org_name}} — {{org_email}}`;
+export { DEFAULT_CONTRACT_BODY };
 
 export function contractVars(
   booking: Booking,
@@ -69,7 +33,14 @@ export function contractVars(
     end_time: fmtTime(booking.end_time),
     attendance: String(booking.attendance ?? 0),
     subtotal: money(booking.base_amount + booking.addon_total),
+    base_rental: money(booking.base_amount),
+    membership_fee: money(booking.membership_fee),
     cleaning_fee: money(booking.cleaning_fee),
+    pavilion: booking.pavilion_amount > 0
+      ? `${money(booking.pavilion_amount)} (${Math.max(booking.pavilion_hours, settings.pavilion_min_hours)} hour${Math.max(booking.pavilion_hours, settings.pavilion_min_hours) === 1 ? "" : "s"} × ${money(booking.pavilion_rate)} per hour)`
+      : money(0),
+    audio_visual: money(booking.av_fee),
+    addons: money(booking.addon_total),
     discount: money(booking.discount_amount),
     tax: money(booking.tax_amount),
     total: money(booking.total_amount),

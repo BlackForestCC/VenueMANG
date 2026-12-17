@@ -7,6 +7,8 @@ import { addBookingNote, resendBookingEmail, setBookingStatus, updateBooking, up
 import { messagesForBooking } from "@/lib/email";
 import { BookingContractPanel } from "@/components/booking-contract-panel";
 import { BookingPaymentsPanel } from "@/components/booking-payments-panel";
+import { RentalFinancials } from "@/components/rental-financials";
+import { getSettings } from "@/lib/settings";
 import type { ActivityLog, Addon, BookingAddon, Customer, DocumentRow } from "@/lib/types";
 import { fmtDate, fmtDateRange, fmtDateTime, fmtMoney, fmtTime } from "@/lib/utils";
 
@@ -58,6 +60,7 @@ export default async function BookingDetailPage({
   const readOnly = user.role === "viewer";
 
   const customer = get<Customer>("SELECT * FROM customers WHERE id = ?", booking.customer_id)!;
+  const settings = getSettings();
   const spaces = listSpaces();
   const addons = all<Addon>("SELECT * FROM addons WHERE active = 1 ORDER BY name");
   const chosen = all<BookingAddon>("SELECT * FROM booking_addons WHERE booking_id = ?", booking.id);
@@ -221,42 +224,33 @@ export default async function BookingDetailPage({
           </Card>
 
           <Card>
-            <CardHeader title="Pricing" subtitle="Room rates, fees, add-ons and discounts are configurable in Settings" />
+            <CardHeader
+              title="Financials"
+              subtitle="Six sections: Base Rental, 24 hour membership fee, Cleaning Fee, Pavilion rental, Audio Visual and Deposit"
+            />
             <div className="grid grid-cols-1 gap-4 px-5 py-4 lg:grid-cols-2">
               <div className="rounded-lg border border-ink-100 bg-ink-50/40 px-4 py-3 text-sm">
-                <dl className="space-y-1.5">
-                  <div className="flex justify-between text-ink-600">
-                    <dt>Room rate ({booking.rate_type.replace("_", " ")})</dt>
-                    <dd className="tabular-nums">{fmtMoney(booking.base_amount)}</dd>
-                  </div>
-                  <div className="flex justify-between text-ink-600">
-                    <dt>Add-ons</dt>
-                    <dd className="tabular-nums">{fmtMoney(booking.addon_total)}</dd>
-                  </div>
-                  <div className="flex justify-between text-ink-600">
-                    <dt>Cleaning fee</dt>
-                    <dd className="tabular-nums">{fmtMoney(booking.cleaning_fee)}</dd>
-                  </div>
-                  {booking.discount_amount > 0 ? (
-                    <div className="flex justify-between text-emerald-700">
-                      <dt>Discount ({booking.discount_type.replace("_", " ")})</dt>
-                      <dd className="tabular-nums">−{fmtMoney(booking.discount_amount)}</dd>
-                    </div>
-                  ) : null}
-                  {booking.tax_amount > 0 ? (
-                    <div className="flex justify-between text-ink-600">
-                      <dt>Tax ({booking.tax_rate}%)</dt>
-                      <dd className="tabular-nums">{fmtMoney(booking.tax_amount)}</dd>
-                    </div>
-                  ) : null}
-                  <div className="flex justify-between border-t border-ink-200 pt-1.5 text-base font-semibold text-ink-900">
-                    <dt>Total</dt>
-                    <dd className="tabular-nums">{fmtMoney(booking.total_amount)}</dd>
-                  </div>
-                  <div className="flex justify-between text-xs text-ink-500">
-                    <dt>Refundable security deposit</dt>
-                    <dd className="tabular-nums">{fmtMoney(booking.deposit_amount)}</dd>
-                  </div>
+                <RentalFinancials
+                  data={{
+                    rate_type: booking.rate_type,
+                    base_amount: booking.base_amount,
+                    membership_fee: booking.membership_fee,
+                    cleaning_fee: booking.cleaning_fee,
+                    pavilion_hours: booking.pavilion_hours,
+                    pavilion_rate: booking.pavilion_rate || settings.pavilion_rate,
+                    pavilion_amount: booking.pavilion_amount,
+                    av_fee: booking.av_fee,
+                    addon_total: booking.addon_total,
+                    discount_type: booking.discount_type,
+                    discount_amount: booking.discount_amount,
+                    tax_rate: booking.tax_rate,
+                    tax_amount: booking.tax_amount,
+                    total_amount: booking.total_amount,
+                    deposit_amount: booking.deposit_amount,
+                  }}
+                  pavilionMinHours={settings.pavilion_min_hours}
+                />
+                <dl className="mt-3 space-y-1.5 border-t border-ink-200 pt-2 text-xs">
                   <div className="flex justify-between text-xs">
                     <dt className="text-ink-500">Paid to date</dt>
                     <dd className="tabular-nums text-emerald-700">{fmtMoney(booking.net_paid)}</dd>
@@ -289,15 +283,30 @@ export default async function BookingDetailPage({
                 <form action={updateBookingPricing} className="space-y-3">
                   <input type="hidden" name="booking_id" value={booking.id} />
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Rate type">
+                    <Field label="Base Rental">
                       <Select name="rate_type" defaultValue={booking.rate_type}>
                         <option value="hourly">Hourly</option>
                         <option value="half_day">Half day</option>
                         <option value="full_day">Full day</option>
                       </Select>
                     </Field>
-                    <Field label="Cleaning fee ($)">
+                    <Field label="24 hour membership fee ($)">
+                      <Input name="membership_fee" type="number" min={0} step="0.01" defaultValue={(booking.membership_fee / 100).toFixed(2)} />
+                    </Field>
+                    <Field label="Cleaning Fee ($)">
                       <Input name="cleaning_fee" type="number" min={0} step="0.01" defaultValue={(booking.cleaning_fee / 100).toFixed(2)} />
+                    </Field>
+                    <Field
+                      label="Pavilion rental (hours)"
+                      hint={`${fmtMoney(booking.pavilion_rate || settings.pavilion_rate)} per hour · ${settings.pavilion_min_hours} hour minimum`}
+                    >
+                      <Input name="pavilion_hours" type="number" min={0} step="0.5" defaultValue={booking.pavilion_hours} />
+                    </Field>
+                    <Field label="Audio Visual ($)">
+                      <Input name="av_fee" type="number" min={0} step="0.01" defaultValue={(booking.av_fee / 100).toFixed(2)} />
+                    </Field>
+                    <Field label="Deposit (refundable) ($)">
+                      <Input name="security_deposit" type="number" min={0} step="0.01" defaultValue={(booking.deposit_amount / 100).toFixed(2)} />
                     </Field>
                     <Field label="Discount">
                       <Select name="discount_type" defaultValue={booking.discount_type}>
@@ -307,9 +316,6 @@ export default async function BookingDetailPage({
                         <option value="custom_percent">Custom percent</option>
                         <option value="custom_amount">Custom amount</option>
                       </Select>
-                    </Field>
-                    <Field label="Security deposit ($)">
-                      <Input name="security_deposit" type="number" min={0} step="0.01" defaultValue={(booking.deposit_amount / 100).toFixed(2)} />
                     </Field>
                     <Field label="Discount percent">
                       <Input

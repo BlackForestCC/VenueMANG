@@ -85,6 +85,21 @@ export async function saveOrgSettings(formData: FormData): Promise<void> {
   back("organisation", "ok", "Settings saved. New bookings use these rules.");
 }
 
+export async function saveRentalFees(formData: FormData): Promise<void> {
+  const user = await editor("pricing");
+  saveSettings({
+    membership_fee: Math.max(0, parseMoneyToCents(formData.get("membership_fee"))),
+    av_fee: Math.max(0, parseMoneyToCents(formData.get("av_fee"))),
+    pavilion_rate: Math.max(0, parseMoneyToCents(formData.get("pavilion_rate"))),
+    pavilion_min_hours: Math.max(0, Math.round(num(formData.get("pavilion_min_hours"), 2))),
+    deposit_fixed: Math.max(0, parseMoneyToCents(formData.get("deposit_fixed"))),
+  });
+  logActivity(user, "update", "settings", "pricing", "Saved rental fee defaults");
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+  back("pricing", "ok", "Rental fee defaults saved. New bookings use these values.");
+}
+
 export async function createVenue(formData: FormData): Promise<void> {
   const user = await editor("venues");
   const name = text(formData, "name");

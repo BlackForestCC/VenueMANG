@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Badge, Card, CardHeader, Money, PageHeader, buttonClass } from "@/components/ui";
 import { ContractSignForm } from "@/components/contract-sign-form";
+import { RentalFinancials } from "@/components/rental-financials";
 import { requireUser } from "@/lib/auth";
 import { all, get } from "@/lib/db";
 import { getContract } from "@/lib/contracts";
@@ -197,17 +198,27 @@ export default async function ContractDetailPage({
                   {customer.company ? <span className="block text-[11px] text-ink-500">{customer.company}</span> : null}
                 </span>
               </div>
-              <div className="mt-2 flex justify-between border-t border-ink-100 pt-2">
-                <span className="text-ink-500">Total</span>
-                <span className="font-semibold text-ink-900">
-                  <Money cents={booking.total_amount} />
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink-500">Security deposit</span>
-                <span className="text-ink-800">
-                  <Money cents={booking.deposit_amount} />
-                </span>
+              <div className="mt-2 border-t border-ink-100 pt-3">
+                <RentalFinancials
+                  data={{
+                    rate_type: booking.rate_type,
+                    base_amount: booking.base_amount,
+                    membership_fee: booking.membership_fee,
+                    cleaning_fee: booking.cleaning_fee,
+                    pavilion_hours: booking.pavilion_hours,
+                    pavilion_rate: booking.pavilion_rate || settings.pavilion_rate,
+                    pavilion_amount: booking.pavilion_amount,
+                    av_fee: booking.av_fee,
+                    addon_total: booking.addon_total,
+                    discount_type: booking.discount_type,
+                    discount_amount: booking.discount_amount,
+                    tax_rate: booking.tax_rate,
+                    tax_amount: booking.tax_amount,
+                    total_amount: booking.total_amount,
+                    deposit_amount: booking.deposit_amount,
+                  }}
+                  pavilionMinHours={settings.pavilion_min_hours}
+                />
               </div>
             </div>
           </Card>

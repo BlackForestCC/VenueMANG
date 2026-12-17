@@ -30,6 +30,11 @@ interface Props {
   memberDiscount: number;
   nonprofitDiscount: number;
   depositPercent: number;
+  depositFixed: number;
+  membershipFee: number;
+  avFee: number;
+  pavilionRate: number;
+  pavilionMinHours: number;
   defaults: { date?: string; spaceId?: string };
 }
 
@@ -46,7 +51,7 @@ function money(cents: number): string {
 }
 
 export default function BookingForm(props: Props) {
-  const { customers, spaces, addons, coordinators, taxEnabled, taxRate, taxLabel, memberDiscount, nonprofitDiscount, depositPercent, defaults } = props;
+  const { customers, spaces, addons, coordinators, taxEnabled, taxRate, taxLabel, memberDiscount, nonprofitDiscount, depositPercent, depositFixed, membershipFee: membershipDefault, avFee: avDefault, pavilionRate, pavilionMinHours, defaults } = props;
   const [state, formAction, pending] = useActionState(createBooking, initial);
 
   const [customerMode, setCustomerMode] = useState(customers.length > 0 ? "existing" : "new");
@@ -64,7 +69,10 @@ export default function BookingForm(props: Props) {
   const [discountPercent, setDiscountPercent] = useState("0");
   const [discountAmount, setDiscountAmount] = useState("0");
   const [cleaningFee, setCleaningFee] = useState<number | null>(null);
-  const [securityDeposit, setSecurityDeposit] = useState("");
+  const [membershipFee, setMembershipFee] = useState(membershipDefault);
+  const [avFee, setAvFee] = useState(avDefault);
+  const [pavilionHours, setPavilionHours] = useState("");
+  const [securityDeposit, setSecurityDeposit] = useState(depositFixed > 0 ? (depositFixed / 100).toFixed(2) : "");
   const [selectedAddons, setSelectedAddons] = useState<Record<number, number>>({});
   const [repeatWeeks, setRepeatWeeks] = useState("1");
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null);
@@ -153,10 +161,16 @@ export default function BookingForm(props: Props) {
       memberDiscount,
       nonprofitDiscount,
       cleaningFee: cleaningFee ?? space.cleaning_fee,
+      membershipFee,
+      pavilionHours: Math.max(0, Number(pavilionHours || 0)),
+      pavilionRate,
+      pavilionMinHours,
+      avFee,
       securityDeposit: securityDeposit ? Math.round(Number(securityDeposit) * 100) : undefined,
       depositPercent,
+      depositFixed,
     });
-  }, [space, rateType, hours, days, addonInputs, discountType, discountAmount, discountPercent, taxRate, taxEnabled, customerType, memberDiscount, nonprofitDiscount, cleaningFee, securityDeposit, depositPercent]);
+  }, [space, rateType, hours, days, addonInputs, discountType, discountAmount, discountPercent, taxRate, taxEnabled, customerType, memberDiscount, nonprofitDiscount, cleaningFee, membershipFee, pavilionHours, pavilionRate, pavilionMinHours, avFee, securityDeposit, depositPercent, depositFixed]);
 
   return (
     <form action={formAction} className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -381,7 +395,17 @@ export default function BookingForm(props: Props) {
               </p>
             ) : null}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Cleaning fee ($)">
+              <Field label="24 hour membership fee ($)">
+                <Input
+                  name="membership_fee"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={(membershipFee / 100).toFixed(2)}
+                  onChange={(e) => setMembershipFee(Math.round(Number(e.target.value || 0) * 100))}
+                />
+              </Field>
+              <Field label="Cleaning Fee ($)">
                 <Input
                   name="cleaning_fee"
                   type="number"
@@ -391,7 +415,28 @@ export default function BookingForm(props: Props) {
                   onChange={(e) => setCleaningFee(Math.round(Number(e.target.value || 0) * 100))}
                 />
               </Field>
-              <Field label="Security deposit ($)" hint="Blank uses the default percent">
+              <Field label="Pavilion rental (hours)" hint={`${money(pavilionRate)} per hour · ${pavilionMinHours} hour minimum`}>
+                <Input
+                  name="pavilion_hours"
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={pavilionHours}
+                  onChange={(e) => setPavilionHours(e.target.value)}
+                  placeholder="0"
+                />
+              </Field>
+              <Field label="Audio Visual ($)">
+                <Input
+                  name="av_fee"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={(avFee / 100).toFixed(2)}
+                  onChange={(e) => setAvFee(Math.round(Number(e.target.value || 0) * 100))}
+                />
+              </Field>
+              <Field label="Deposit (refundable) ($)" className="col-span-2" hint="Blank uses the default deposit from Settings">
                 <Input
                   name="security_deposit"
                   type="number"
@@ -491,43 +536,64 @@ export default function BookingForm(props: Props) {
           <div className="space-y-1.5 px-5 py-4 text-sm">
             {quote && space ? (
               <>
-                <div className="flex justify-between text-ink-600">
-                  <span>{quote.rate_label}</span>
-                  <span className="tabular-nums">{money(quote.base_amount)}</span>
+                <div className="space-y-2">
+                  {[
+                    { label: "Base Rental", detail: rateType === "half_day" ? "Half day" : rateType === "full_day" ? "Full day" : "Hourly", cents: quote.base_amount },
+                    { label: "24 hour membership fee", detail: null, cents: quote.membership_fee },
+                    { label: "Cleaning Fee", detail: null, cents: quote.cleaning_fee },
+                    {
+                      label: "Pavilion rental",
+                      detail:
+                        quote.pavilion_hours > 0
+                          ? `${Math.max(quote.pavilion_hours, pavilionMinHours)} hour${Math.max(quote.pavilion_hours, pavilionMinHours) === 1 ? "" : "s"} × ${money(pavilionRate)} per hour (${pavilionMinHours} hour minimum)`
+                          : `Not added (${money(pavilionRate)} per hour, ${pavilionMinHours} hour minimum)`,
+                      cents: quote.pavilion_amount,
+                    },
+                    { label: "Audio Visual", detail: null, cents: quote.av_fee },
+                  ].map((row) => (
+                    <div key={row.label} className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="font-medium text-ink-800">{row.label}</span>
+                        {row.detail ? <span className="block text-[11px] text-ink-400">{row.detail}</span> : null}
+                      </div>
+                      <span className="shrink-0 tabular-nums text-ink-700">{money(row.cents)}</span>
+                    </div>
+                  ))}
                 </div>
-                {quote.discount_amount > 0 ? (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Discount</span>
-                    <span className="tabular-nums">−{money(quote.discount_amount)}</span>
-                  </div>
-                ) : null}
-                {quote.addon_total > 0 ? (
-                  <div className="flex justify-between text-ink-600">
-                    <span>Add-ons</span>
-                    <span className="tabular-nums">{money(quote.addon_total)}</span>
-                  </div>
-                ) : null}
-                {quote.cleaning_fee > 0 ? (
-                  <div className="flex justify-between text-ink-600">
-                    <span>Cleaning fee</span>
-                    <span className="tabular-nums">{money(quote.cleaning_fee)}</span>
-                  </div>
-                ) : null}
-                {quote.tax_amount > 0 ? (
-                  <div className="flex justify-between text-ink-600">
-                    <span>
-                      {taxLabel} ({taxRate}%)
-                    </span>
-                    <span className="tabular-nums">{money(quote.tax_amount)}</span>
+                {quote.discount_amount > 0 || quote.addon_total > 0 || quote.tax_amount > 0 ? (
+                  <div className="space-y-1.5 border-t border-ink-100 pt-2">
+                    {quote.addon_total > 0 ? (
+                      <div className="flex justify-between text-ink-600">
+                        <span>Other add-ons</span>
+                        <span className="tabular-nums">{money(quote.addon_total)}</span>
+                      </div>
+                    ) : null}
+                    {quote.discount_amount > 0 ? (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Discount</span>
+                        <span className="tabular-nums">−{money(quote.discount_amount)}</span>
+                      </div>
+                    ) : null}
+                    {quote.tax_amount > 0 ? (
+                      <div className="flex justify-between text-ink-600">
+                        <span>
+                          {taxLabel} ({taxRate}%)
+                        </span>
+                        <span className="tabular-nums">{money(quote.tax_amount)}</span>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
                 <div className="mt-2 flex justify-between border-t border-ink-100 pt-2 text-base font-semibold text-ink-900">
                   <span>Total</span>
                   <span className="tabular-nums">{money(quote.total_amount)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-ink-500">
-                  <span>Refundable security deposit</span>
-                  <span className="tabular-nums">{money(quote.deposit_amount)}</span>
+                <div className="flex justify-between border-t border-ink-100 pt-2 text-sm">
+                  <span>
+                    <span className="font-medium text-ink-800">Deposit (refundable)</span>
+                    <span className="block text-[11px] text-ink-400">Held against damage or extra cleaning. Returned after the event.</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-ink-700">{money(quote.deposit_amount)}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[11px] text-ink-500">
                   <span>
