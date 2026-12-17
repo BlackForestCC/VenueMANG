@@ -291,26 +291,44 @@ function createDb(): Database.Database {
 }
 
 const globalForDb = globalThis as unknown as { __venueDb?: Database.Database };
-export const db: Database.Database = globalForDb.__venueDb ?? (globalForDb.__venueDb = createDb());
+
+/**
+ * Open the database on first use, not at import time. Next.js loads app modules
+ * while it builds, and DATA_DIR is not mounted during a Render build.
+ */
+export function getDb(): Database.Database {
+  if (!globalForDb.__venueDb) globalForDb.__venueDb = createDb();
+  return globalForDb.__venueDb;
+}
+
+// Lets existing code call `db.prepare(...)` without opening the file until then.
+export const db: Database.Database = new Proxy({} as Database.Database, {
+  get(_target, prop) {
+    const database = getDb();
+    const value = Reflect.get(database, prop, database);
+    return typeof value === "function" ? value.bind(database) : value;
+  },
+});
 
 export function all<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[] {
-  return db.prepare(sql).all(...params) as T[];
+  return getDb().prepare(sql).all(...params) as T[];
 }
 
 export function get<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T | undefined {
-  return db.prepare(sql).get(...params) as T | undefined;
+  return getDb().prepare(sql).get(...params) as T | undefined;
 }
 
 export function run(sql: string, ...params: unknown[]): Database.RunResult {
-  return db.prepare(sql).run(...params);
+  return getDb().prepare(sql).run(...params);
 }
 
 export function tx<T>(fn: () => T): T {
-  return db.transaction(fn)();
+  return getDb().transaction(fn)();
 }
 
 export function lastId(): number {
-  return Number(db.prepare("SELECT last_insert_rowid() AS id").get() && (db.prepare("SELECT last_insert_rowid() AS id").get() as { id: number }).id);
+  const row = getDb().prepare("SELECT last_insert_rowid() AS id").get() as { id: number } | undefined;
+  return Number(row?.id ?? 0);
 }
 
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
